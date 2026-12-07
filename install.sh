@@ -314,43 +314,35 @@ get_boot_entry_line() {
 
 extract_entry_label() {
     local line="$1"
-    awk -v line="$line" 'BEGIN {
-        rest = substr(line, 11)
-        t = index(rest, "\t")
-        if (t > 0) print substr(rest, 1, t - 1)
-        else print rest
-    }'
+    local rest="${line:10}"
+    printf '%s' "${rest%%$'\t'*}"
 }
 
 extract_entry_devpath_norm() {
     local line="$1"
-    local raw
-    raw=$(awk -v line="$line" 'BEGIN {
-        t = index(line, "\t")
-        if (t > 0) print substr(line, t + 1)
-    }')
-    printf '%s' "$raw" | tr '\\' '/' | tr '[:upper:]' '[:lower:]'
+    local raw=""
+    if [[ "$line" == *$'\t'* ]]; then
+        raw="${line#*$'\t'}"
+    fi
+    raw="${raw//\\//}"
+    printf '%s' "${raw,,}"
 }
 
 extract_entry_partuuid() {
     local devpath_norm="$1"
-    awk -v dp="$devpath_norm" 'BEGIN {
-        if (match(dp, /hd\([0-9]+,gpt,[0-9a-f-]+,/)) {
-            seg = substr(dp, RSTART, RLENGTH)
-            sub(/^hd\([0-9]+,gpt,/, "", seg)
-            sub(/,$/, "", seg)
-            print seg
-        }
-    }'
+    if [[ "$devpath_norm" =~ hd\([0-9]+,gpt,([0-9a-f-]+), ]]; then
+        printf '%s' "${BASH_REMATCH[1]}"
+    fi
 }
 
 entry_matches_loader() {
     local devpath_norm="$1"
     local loader_norm="$2"
     local escaped="${loader_norm//./\\.}"
-    local re="(file\(${escaped}\)|/${escaped})($|[[:space:]])"
+    local re="(file\(${escaped}\)|\)/?${escaped})($|[[:space:]])"
     [[ "$devpath_norm" =~ $re ]]
 }
+
 
 is_windows_entry() {
     local label_lc="${1,,}"
